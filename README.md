@@ -505,7 +505,8 @@ ls('-l', 'file.txt'); // { name: 'file.txt', mode: 33188, nlink: 1, ...}
 
 Returns a [ShellString](#shellstringstr) (with array-like properties) of all
 the files in the given `path`, or files in the current directory if no
-`path` is  provided.
+`path` is  provided. If a `path` contains a `**` wildcard, matched directories
+are listed themselves instead of their contents (unless `-R` is given).
 
 
 ### mkdir([options,] dir [, dir ...])

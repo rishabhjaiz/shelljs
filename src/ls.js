@@ -6,7 +6,8 @@ var common = require('./common');
 // glob patterns use the UNIX path seperator
 var globPatternRecursive = '/**';
 
-common.register('ls', _ls, {
+common.register('ls', _lsCommand, {
+  allowGlobbing: false, // _lsCommand expands globs itself
   cmdOptions: {
     'R': 'recursive',
     'A': 'all',
@@ -48,7 +49,28 @@ common.register('ls', _ls, {
 //@
 //@ Returns a [ShellString](#shellstringstr) (with array-like properties) of all
 //@ the files in the given `path`, or files in the current directory if no
-//@ `path` is  provided.
+//@ `path` is  provided. If a `path` contains a `**` wildcard, matched directories
+//@ are listed themselves instead of their contents (unless `-R` is given).
+function _lsCommand(options) {
+  var paths = [];
+  // Parallel to 'paths': true if the path should be listed itself, even if it's a
+  // directory. '**' already matches what's inside of directories, so listing the
+  // contents of each match would repeat those files without their path prefix.
+  options.listSelf = [];
+
+  [].slice.call(arguments, 1).forEach(function (arg) {
+    var expanded = common.config.noglob ? [arg] : common.expand([arg]);
+    var listSelf = !common.config.noglob && !options.recursive && common.hasGlobstar(arg);
+    expanded.forEach(function (p) {
+      paths.push(p);
+      options.listSelf.push(listSelf);
+    });
+  });
+
+  return _ls.apply(this, [options].concat(paths));
+}
+
+// Lists paths which are already glob-expanded. This is also used by find().
 function _ls(options, paths) {
   if (options.all_deprecated) {
     // We won't support the -a option as it's hard to image why it's useful
@@ -65,6 +87,7 @@ function _ls(options, paths) {
   }
 
   var list = [];
+  var listSelf = options.listSelf || [];
 
   function pushFile(abs, relName, stat) {
     if (process.platform === 'win32') {
@@ -79,7 +102,7 @@ function _ls(options, paths) {
     }
   }
 
-  paths.forEach(function (p) {
+  paths.forEach(function (p, idx) {
     var stat;
 
     try {
@@ -103,7 +126,7 @@ function _ls(options, paths) {
     }
 
     // If the stat succeeded
-    if (stat.isDirectory() && !options.directory) {
+    if (stat.isDirectory() && !options.directory && !listSelf[idx]) {
       if (options.recursive) {
         // use glob, because it's simple
         glob.sync(p + globPatternRecursive, {

@@ -362,6 +362,15 @@ function expand(list) {
 }
 exports.expand = expand;
 
+// Returns true if expand() would treat part of this pattern as a globstar, i.e.
+// a '**' which is a whole path segment (or a whole brace alternative).
+function hasGlobstar(pattern) {
+  return typeof pattern === 'string' &&
+    globOptions().globstar !== false &&
+    /(^|[/{,])\*\*($|[/},])/.test(pattern);
+}
+exports.hasGlobstar = hasGlobstar;
+
 // Normalizes Buffer creation, using Buffer.alloc if possible.
 // Also provides a good default buffer length for most use cases.
 var buffer = typeof Buffer.alloc === 'function' ?
